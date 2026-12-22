@@ -714,8 +714,8 @@
   "Cremas y kits": "kit"
  },
  "precio_panel": {
-  "_leeme": "Precio mayorista USD que usa el panel en lugar del Sheet. Cargado 27/11 durante Black Friday (la web no se toca). Sacarlo cuando el Sheet tenga el precio nuevo.",
-  "AR-309": 35,
-  "AR-367": 28
+  "_leeme": "Precio mayorista USD que usa el panel en lugar del Sheet (la web no se toca). Kiss 30 y Hawas Ice 37: decididos por Nazareno el 22/12/2026, no son de Black Friday.",
+  "AR-309": 37,
+  "AR-367": 30
  }
 }
