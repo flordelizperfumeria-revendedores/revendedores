@@ -132,6 +132,11 @@ section:last-of-type{border-bottom:0}
 .filtros{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .filtros input,.filtros select{border:1px solid var(--borde);background:var(--blanco);border-radius:8px;padding:9px 12px;min-width:0}
 .filtros input{flex:1 1 220px}
+.moneda{display:inline-flex;border:1px solid var(--borde);border-radius:8px;overflow:hidden;background:var(--blanco)}
+.moneda button{border:0;background:none;padding:9px 16px;min-height:42px;cursor:pointer;color:var(--tinta)}
+.moneda button[aria-pressed="true"]{background:var(--violeta);color:var(--blanco);font-weight:600}
+.moneda-fila{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+body.en-usd .col-usd{display:none}
 .tabla-wrap{overflow-x:auto;border:1px solid var(--borde);border-radius:10px}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gris);font-weight:600;text-align:left;padding:10px 12px;background:var(--arena);white-space:nowrap}
@@ -232,6 +237,7 @@ footer{padding-block:28px;color:var(--gris);font-size:.8rem;text-align:center}
       <div class="eyebrow">Tu panel de reventa</div>
       <h1>Todo lo que tenemos en stock, con lo que ganás en cada uno</h1>
       <p>Armá el pedido acá, mirá en qué escalón quedás y mandalo por WhatsApp con un toque. Lo que está en stock sale en 48 h.</p>
+      <div class="moneda-fila"><span class="small">Ver precios en</span><div class="moneda" role="group" aria-label="Moneda de los precios"><button type="button" data-moneda="ars" aria-pressed="true">Pesos</button><button type="button" data-moneda="usd" aria-pressed="false">Dólares</button></div></div>
     </div>
     <nav class="atajos" aria-label="Secciones">
       <a class="chip-link" href="#pack">Pack de la semana</a>
@@ -320,6 +326,7 @@ footer{padding-block:28px;color:var(--gris);font-size:.8rem;text-align:center}
         <option value="precio">Precio más bajo</option>
         <option value="nombre">Nombre A–Z</option>
       </select>
+      <div class="moneda" role="group" aria-label="Moneda de los precios"><button type="button" data-moneda="ars" aria-pressed="true">Pesos</button><button type="button" data-moneda="usd" aria-pressed="false">Dólares</button></div>
     </div>
     <div class="tabla-wrap">
       <table>
@@ -337,6 +344,7 @@ footer{padding-block:28px;color:var(--gris);font-size:.8rem;text-align:center}
     </div>
     <div class="filtros">
       <input id="buscarEnc" type="search" placeholder="Buscar perfume para encargar" aria-label="Buscar perfume para encargar">
+      <div class="moneda" role="group" aria-label="Moneda de los precios"><button type="button" data-moneda="ars" aria-pressed="true">Pesos</button><button type="button" data-moneda="usd" aria-pressed="false">Dólares</button></div>
     </div>
     <div class="tabla-wrap">
       <table>
@@ -459,6 +467,10 @@ const EQUIV = [["Angels' Share (Kilian)","AR-200"],["Eros EDP (Versace)","AR-349
 
 const fmt = n => "$" + Math.round(n).toLocaleString("es-AR");
 const fmtU = n => "USD " + (Math.round(n*100)/100).toLocaleString("es-AR",{maximumFractionDigits:2});
+let moneda = "ars";
+try{ if(localStorage.getItem("fdl-moneda")==="usd") moneda = "usd"; }catch(e){}
+const fmtC = (c,m=moneda) => m==="usd" ? fmtU(c.usd) : fmt(c.ars);            // costo: exacto en las dos monedas
+const fmtA = (ars,m=moneda) => m==="usd" ? "USD " + Math.round(ars/DOLAR).toLocaleString("es-AR") : fmt(ars); // al público, ganancia y ahorro: redondeado
 const r100 = n => Math.round(n/100)*100;
 const nombre = p => (p.cat==="arabe") && !p.n.toLowerCase().includes(p.m.toLowerCase()) ? `${p.m} ${p.n}` : p.n;
 const foto = (code, alt) => IMG[code] ? `<img src="${IMG[code]}" alt="${alt}" loading="lazy">` : `<span class="sin">${alt}</span>`;
@@ -491,9 +503,9 @@ function renderEncargos(){
     return `<tr>
       <td><div class="p-nom">${e.n}</div><div class="p-marca">${e.m} · ${e.pres}</div></td>
       <td class="r num col-usd">${fmtU(ec.usd)}</td>
-      <td class="r num">${fmt(ea)}</td>
-      <td class="r num col-sug">${fmt(encSug(e))}</td>
-      <td class="r num gana">${fmt(encSug(e)-ea)}</td>
+      <td class="r num">${fmtC(ec)}</td>
+      <td class="r num col-sug">${fmtA(encSug(e))}</td>
+      <td class="r num gana">${fmtA(encSug(e)-ea)}</td>
       <td class="r"><div class="qty"><button data-esub="${e.c}" aria-label="Quitar ${e.n}" ${c?"":"disabled"}>−</button><span class="num">${c}</span><button data-eadd="${e.c}" aria-label="Agregar ${e.n}">+</button></div></td>
     </tr>`; }).join("") : `<tr><td colspan="6" class="vacio">No está en la lista. Escribí el nombre abajo y te lo cotizamos.</td></tr>`;
   const nom = document.getElementById("cotizar").value.trim();
@@ -523,9 +535,9 @@ function renderPack(){
       <div class="para">${x.para}</div>
       <div><div class="nom">${p.n}</div><div class="marca-txt">${p.m} · ${p.s} en stock</div></div>
       <p class="desc">${x.d}</p>
-      <div class="fila num"><span>Te sale</span><span>${fmt(costo(p,t).ars)}</span></div>
-      <div class="fila num"><span>Al público</span><span>${fmt(sugerido(p))}</span></div>
-      <div class="fila num"><span>Ganás</span><span class="gana">${fmt(ganancia(p,t))}</span></div>
+      <div class="fila num"><span>Te sale</span><span>${fmtC(costo(p,t))}</span></div>
+      <div class="fila num"><span>Al público</span><span>${fmtA(sugerido(p))}</span></div>
+      <div class="fila num"><span>Ganás</span><span class="gana">${fmtA(ganancia(p,t))}</span></div>
       ${addBtn(p.c)}
     </article>`;
   }).join("");
@@ -547,9 +559,9 @@ function renderCombos(){
     return `<article class="combo">
       <div class="fotos">${ps.map(p=>`<div class="foto">${foto(p.c,nombre(p))}</div>`).join("")}</div>
       <div><h3>${k.n}</h3><p class="inc">${ps.map(nombre).join(" · ")}</p></div>
-      <div class="fila num"><span>Precio combo</span><span><b>${fmt(k.ars)}</b> · ${fmtU(comboUsd(k))}</span></div>
-      <div class="fila num"><span>Por separado</span><span><s>${fmt(sep)}</s> <span class="ahorro">Ahorrás ${fmt(sep-k.ars)}</span></span></div>
-      <div class="fila num"><span>Ganás al revender</span><span class="gana">${fmt(gan)}</span></div>
+      <div class="fila num"><span>Precio combo</span><span><b>${moneda==="usd"?fmtU(comboUsd(k)):fmt(k.ars)}</b> · ${moneda==="usd"?fmt(k.ars):fmtU(comboUsd(k))}</span></div>
+      <div class="fila num"><span>Por separado</span><span><s>${fmtA(sep)}</s> <span class="ahorro">Ahorrás ${fmtA(sep-k.ars)}</span></span></div>
+      <div class="fila num"><span>Ganás al revender</span><span class="gana">${fmtA(gan)}</span></div>
       <div class="fila"><span class="small">${n?`${n} en tu pedido`:`Quedan ${comboLibre(i)}`}</span>
         <span class="qty"><button data-csub="${i}" aria-label="Quitar combo ${k.n}" ${n?"":"disabled"}>−</button><span class="num">${n}</span><button data-cadd="${i}" aria-label="Agregar combo ${k.n}" ${ok?"":"disabled"}>+</button></span></div>
     </article>`;
@@ -576,9 +588,9 @@ function renderStock(){
     return `<tr>
       <td><div class="prod"><div class="foto">${foto(p.c,p.n)}</div><div><div class="p-nom">${p.n}</div><div class="p-marca">${p.m} · ${p.s} en stock</div><div>${tags(p)}</div></div></div></td>
       <td class="r num col-usd">${fmtU(cs.usd)}</td>
-      <td class="r num">${fmt(cs.ars)}</td>
-      <td class="r num col-sug">${fmt(sugerido(p))}</td>
-      <td class="r num gana">${fmt(ganancia(p,t))}</td>
+      <td class="r num">${fmtC(cs)}</td>
+      <td class="r num col-sug">${fmtA(sugerido(p))}</td>
+      <td class="r num gana">${fmtA(ganancia(p,t))}</td>
       <td class="r"><div class="qty"><button data-sub="${p.c}" aria-label="Quitar ${p.n}" ${c?"":"disabled"}>−</button><span class="num">${c}</span><button data-add="${p.c}" aria-label="Agregar ${p.n}" ${libre(p.c)>0?"":"disabled"}>+</button></div></td>
     </tr>`;
   }).join("") : `<tr><td colspan="6" class="vacio">No lo encontramos en stock. Buscalo en <a href="#encargos">Encargos</a>.</td></tr>`;
@@ -587,21 +599,21 @@ function renderStock(){
 function renderEquiv(){
   const t = tierActual();
   document.getElementById("equiv").innerHTML = EQUIV.filter(([te,c])=>BY[c]).map(([te,c])=>{ const p = BY[c];
-    return `<div class="eq"><span class="te">Si te piden ${te}</span><span class="of">${nombre(p)}</span><span class="small">Ganás ${fmt(ganancia(p,t))} · ${p.s} en stock</span></div>`; }).join("");
+    return `<div class="eq"><span class="te">Si te piden ${te}</span><span class="of">${nombre(p)}</span><span class="small">Ganás ${fmtA(ganancia(p,t))} · ${p.s} en stock</span></div>`; }).join("");
 }
 
 function totales(){
   const t = tierActual(); let usd=0, ars=0, ahorro=0, gan=0; const lineas = [];
   PRODUCTOS.forEach(p=>{ const c=cart.items[p.c]; if(!c) return; const cs=costo(p,t);
     usd+=cs.usd*c; ars+=cs.ars*c; ahorro+=(p.ars-cs.ars)*c; gan+=ganancia(p,t)*c;
-    lineas.push({txt:`${c} × ${nombre(p)}`, ars:cs.ars*c}); });
+    lineas.push({txt:`${c} × ${nombre(p)}`, ars:cs.ars*c, usd:cs.usd*c}); });
   COMBOS.forEach((k,i)=>{ const c=cart.combos[i]; if(!c) return;
     usd+=comboUsd(k)*c; ars+=k.ars*c; ahorro+=(comboSep(k)-k.ars)*c; gan+=(comboSug(k)-k.ars)*c;
-    lineas.push({txt:`${c} × Combo ${k.n} (${k.items.map(x=>nombre(BY[x])).join(", ")})`, ars:k.ars*c}); });
+    lineas.push({txt:`${c} × Combo ${k.n} (${k.items.map(x=>nombre(BY[x])).join(", ")})`, ars:k.ars*c, usd:comboUsd(k)*c}); });
   let encUsd=0, encArs=0;
   ENCARGOS.forEach(e=>{ const c=cart.enc[e.c]; if(!c) return; const ec=encCosto(e,t), ea=ec.ars;
     usd+=ec.usd*c; ars+=ea*c; ahorro+=(e.u*DOLAR-ea)*c; encUsd+=ec.usd*c; encArs+=ea*c; gan+=(encSug(e)-ea)*c;
-    lineas.push({txt:`${c} × ${encNombre(e)} ${e.pres} (encargo, precio estimado)`, ars:ea*c}); });
+    lineas.push({txt:`${c} × ${encNombre(e)} ${e.pres} (encargo, precio estimado)`, ars:ea*c, usd:ec.usd*c}); });
   return {t, usd, ars, ahorro, gan, lineas, encUsd, encArs};
 }
 function mensaje(){
@@ -616,14 +628,14 @@ function mensaje(){
 }
 function renderPedido(){
   const {t, usd, ars, ahorro, gan, lineas} = totales(), u = unidades(), pago = document.getElementById("pago").value;
-  document.getElementById("lineas").innerHTML = lineas.length ? lineas.map(l=>`<div class="linea"><span>${l.txt}</span><span class="num">${fmt(l.ars)}</span></div>`).join("")
+  document.getElementById("lineas").innerHTML = lineas.length ? lineas.map(l=>`<div class="linea"><span>${l.txt}</span><span class="num">${fmtC(l,pago)}</span></div>`).join("")
     : `<div class="vacio">Todavía no agregaste perfumes. Podés empezar por el pack de la semana, un combo o la lista de stock.</div>`;
   const next = TIERS.find(x=>x.min>u);
   document.getElementById("resumen").innerHTML = `
     <div class="row"><span>Unidades</span><span class="num">${u}</span></div>
     <div class="row"><span>Escalón</span><span class="beneficio">${t?t.label+" · "+t.extra:"Te falta para el mínimo"}</span></div>
-    ${ahorro>0?`<div class="row"><span>Ahorro (escala y combos)</span><span class="num">${fmt(ahorro)}</span></div>`:""}
-    <div class="row"><span>Ganancia estimada al revender</span><span class="num gana">${fmt(gan)}</span></div>
+    ${ahorro>0?`<div class="row"><span>Ahorro (escala y combos)</span><span class="num">${fmtA(ahorro,pago)}</span></div>`:""}
+    <div class="row"><span>Ganancia estimada al revender</span><span class="num gana">${fmtA(gan,pago)}</span></div>
     <div class="tot"><span>Total a pagar</span><span class="num">${pago==="usd"?fmtU(usd):fmt(ars)}</span></div>
     ${next?`<div class="small">Con ${next.min-u} más llegás a ${next.label}: ${next.extra}.</div>`:""}`;
   const ok = u>=2, wa = document.getElementById("waBtn");
@@ -640,7 +652,15 @@ function renderPedido(){
 
 function renderAll(){ [renderPack, renderCombos, renderEscala, renderStock, renderEncargos, renderEquiv, renderPedido].forEach(f=>{ try{ f(); }catch(e){ console.error(f.name, e); } }); save(); }
 
+function setMoneda(m){
+  moneda = m==="usd" ? "usd" : "ars";
+  try{ localStorage.setItem("fdl-moneda",moneda); }catch(e){}
+  document.body.classList.toggle("en-usd", moneda==="usd");
+  document.querySelectorAll("[data-moneda]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.moneda===moneda)));
+  renderAll();
+}
 document.addEventListener("click", e=>{
+  const mo=e.target.closest("[data-moneda]"); if(mo){ setMoneda(mo.dataset.moneda); return; }
   const a=e.target.closest("[data-add]"), s=e.target.closest("[data-sub]"), ca=e.target.closest("[data-cadd]"), cs=e.target.closest("[data-csub]"), cp=e.target.closest("[data-copy]");
   if(a){ const c=a.dataset.add; if(libre(c)>0){ cart.items[c]=(cart.items[c]||0)+1; renderAll(); } }
   if(s){ const c=s.dataset.sub; cart.items[c]=Math.max(0,(cart.items[c]||0)-1); if(!cart.items[c]) delete cart.items[c]; renderAll(); }
@@ -666,7 +686,7 @@ function copiar(texto, el){
 Object.keys(cart.items).forEach(c=>{ if(!BY[c]) delete cart.items[c]; });
 Object.keys(cart.enc).forEach(c=>{ if(!ENC[c]) delete cart.enc[c]; });
 Object.keys(cart.combos).forEach(i=>{ if(!COMBOS[i]) delete cart.combos[i]; });
-renderAll();
+setMoneda(moneda);
 </script>
 </body>
 </html>
